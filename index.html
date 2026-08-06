@@ -1,33 +1,374 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#f5efe5" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Pegasus GPS" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <title>Pegasus GPS Map Test</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f2636">
+  <title>Pegasus GPS Field Test v4</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
-    :root{--card:rgba(255,255,255,.82);--ink:#19302b;--muted:#6b7772;--accent:#24776b;--accent2:#d88652;--danger:#a44436;--shadow:0 18px 50px rgba(45,60,52,.11)}
-    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 8%,rgba(255,196,126,.28),transparent 32%),linear-gradient(180deg,#f9f4eb 0%,#edf3ef 100%);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Noto Sans TC",sans-serif;min-height:100vh;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
-    .app{max-width:540px;margin:0 auto;padding:16px 0 34px}header{display:flex;justify-content:space-between;align-items:center;padding:8px 6px 18px}.brand small{letter-spacing:.14em;font-weight:700;color:var(--accent)}h1{margin:5px 0 0;font-size:30px}.pill{font-size:12px;padding:8px 10px;border-radius:999px;background:var(--card)}.card{background:var(--card);backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,.8);border-radius:26px;padding:20px;box-shadow:var(--shadow);margin-bottom:14px}.status{display:flex;align-items:center;gap:10px}.dot{width:12px;height:12px;border-radius:50%;background:#aaa}.dot.ready{background:#38a172}.dot.searching{background:#d8a234}.dot.error{background:#b85445}.status b{font-size:17px}.status span{display:block;font-size:12px;color:var(--muted);margin-top:2px}.hero{text-align:center;padding:26px 20px}.timer{font-size:52px;font-weight:760;font-variant-numeric:tabular-nums}.distance{font-size:44px;font-weight:760;margin-top:10px}.distance small{font-size:18px;color:var(--muted)}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:18px}.metric{padding:14px 8px;background:rgba(255,255,255,.58);border-radius:18px}.metric span{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}.metric b{font-size:17px}#map{height:320px;border-radius:22px;overflow:hidden;background:#dde9e1}.map-note{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}button{border:0;border-radius:20px;padding:16px 12px;font-size:16px;font-weight:750}button.primary{background:var(--accent);color:#fff;grid-column:1/-1}button.secondary{background:rgba(255,255,255,.78);color:var(--ink)}button.danger{background:#f7e7e3;color:var(--danger)}button:disabled{opacity:.45}.notice{font-size:13px;line-height:1.65;color:var(--muted)}.notice strong{color:var(--ink)}.log{font-size:12px;color:var(--muted);max-height:120px;overflow:auto;white-space:pre-wrap}.leaflet-control-attribution{font-size:10px}
+    :root{
+      --night:#0f2636;--ocean:#245b78;--forest:#2f7d68;--teal:#4bb8b5;
+      --sunset:#f56743;--cream:#f7f2e9;--card:#fff;--text:#183146;
+      --muted:#6a7984;--line:#dce5e8;--danger:#c84630;--warn:#c27816;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--cream);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif}
+    main{max-width:720px;margin:0 auto;padding:env(safe-area-inset-top) 14px calc(90px + env(safe-area-inset-bottom))}
+    header{padding:18px 4px 10px;display:flex;justify-content:space-between;align-items:center}
+    h1{font-size:22px;margin:0}.badge{font-size:12px;padding:6px 10px;border-radius:99px;background:#e7eeef}
+    .signal{display:flex;gap:8px;justify-content:center;align-items:center;font-weight:700;margin:8px 0 12px}
+    .dot{width:10px;height:10px;border-radius:50%;background:#87959e}
+    .signal.good .dot{background:var(--forest)}.signal.fair .dot{background:var(--warn)}
+    .signal.poor .dot,.signal.stale .dot{background:var(--danger)}
+    .hero{background:var(--night);color:white;border-radius:26px;padding:22px;text-align:center}
+    .state{color:#bed4e5;font-size:13px}.time{font-size:54px;font-weight:750;letter-spacing:-2px;margin:6px 0}
+    .distance{font-size:27px;font-weight:700}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+    .metric small{display:block;color:#bed4e5;margin-bottom:4px}.metric strong{font-size:17px}
+    .card{background:var(--card);border-radius:22px;padding:16px;margin-top:14px;border:1px solid rgba(24,49,70,.08)}
+    #map{height:310px;border-radius:22px;overflow:hidden;margin-top:14px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+    .row:last-child{border-bottom:0}.row span:last-child{color:var(--muted);text-align:right}
+    .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+    button{font:inherit;border:0;border-radius:16px;padding:14px;font-weight:700;min-height:48px}
+    button:disabled{opacity:.45}.primary{background:var(--ocean);color:white}.secondary{background:#ffe9e1;color:var(--sunset)}
+    .ghost{background:#e8eff1;color:var(--text)}.wide{grid-column:1/-1}
+    .warning{color:var(--warn);font-size:13px;text-align:center;margin-top:8px}
+    .exports{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .exports button{background:#edf2f3;color:var(--text)}
+    textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:14px;padding:10px;font:12px ui-monospace,monospace}
+    footer{font-size:12px;color:var(--muted);line-height:1.5;padding:16px 4px}
   </style>
 </head>
 <body>
-<main class="app">
-  <header><div class="brand"><small>PEGASUS · FT-002</small><h1>GPS 跑走地圖測試</h1></div><div class="pill" id="onlinePill">線上</div></header>
-  <section class="card"><div class="status"><div class="dot" id="gpsDot"></div><div><b id="gpsTitle">尚未取得定位</b><span id="gpsDetail">請先按「取得 GPS」</span></div></div></section>
-  <section class="card hero"><div class="timer" id="timer">00:00:00</div><div class="distance"><span id="distance">0.000</span> <small>km</small></div><div class="metrics"><div class="metric"><span>平均配速</span><b id="pace">--:--</b></div><div class="metric"><span>GPS 精度</span><b id="accuracy">-- m</b></div><div class="metric"><span>軌跡點</span><b id="points">0</b></div></div></section>
-  <section class="card"><div id="map" aria-label="實際道路地圖與跑走軌跡"></div><div class="map-note">使用 OpenStreetMap 圖資。取得定位後會自動移到目前位置，開始記錄後會畫出真實軌跡。</div></section>
-  <section class="card actions"><button id="locateBtn" class="primary">取得 GPS</button><button id="startBtn" class="primary" disabled>開始記錄</button><button id="pauseBtn" class="secondary" disabled>暫停</button><button id="finishBtn" class="danger" disabled>完成</button><button id="exportBtn" class="secondary" disabled>匯出 GPX</button><button id="centerBtn" class="secondary">回到目前位置</button><button id="resetBtn" class="secondary" style="grid-column:1/-1">清除測試</button></section>
-  <section class="card notice"><strong>本版是前景 GPS 測試工具。</strong><br>請保持 Safari 畫面開啟，不鎖屏或切換其他 App。先在熟悉、安全、開闊的路線走或慢跑 10–15 分鐘。</section>
-  <section class="card"><div class="log" id="log">等待測試…</div></section>
+<main>
+  <header><h1>Pegasus GPS Field Test</h1><span class="badge">v4 · iPhone</span></header>
+  <div id="signal" class="signal waiting"><span class="dot"></span><span id="signalText">等待 GPS</span></div>
+
+  <section class="hero">
+    <div id="stateLabel" class="state">準備出發</div>
+    <div id="time" class="time">00:00</div>
+    <div id="distance" class="distance">0.00 km</div>
+    <div class="metrics">
+      <div class="metric"><small>平均配速</small><strong id="pace">--:--</strong></div>
+      <div class="metric"><small>GPS 信心</small><strong id="confidence">0</strong></div>
+      <div class="metric"><small>速度 km/h</small><strong id="speed">--</strong></div>
+    </div>
+  </section>
+
+  <div id="map"></div>
+  <div id="mapWarning" class="warning" hidden>道路圖暫時無法載入；GPS、時間與距離仍會繼續記錄。</div>
+
+  <section class="card">
+    <strong>GPS 診斷</strong>
+    <div class="row"><span>精度</span><span id="accuracy">--</span></div>
+    <div class="row"><span>最後定位</span><span id="fixAge">--</span></div>
+    <div class="row"><span>穩定定位</span><span id="stableFixes">0 / 0</span></div>
+    <div class="row"><span>接受／拒絕</span><span id="points">0 / 0</span></div>
+    <div class="row"><span>最近排除原因</span><span id="rejectReason">無</span></div>
+  </section>
+
+  <section class="card">
+    <strong>環境快照</strong>
+    <div class="grid">
+      <div class="row"><span>氣溫</span><span id="temp">--</span></div>
+      <div class="row"><span>體感</span><span id="apparent">--</span></div>
+      <div class="row"><span>濕度</span><span id="humidity">--</span></div>
+      <div class="row"><span>風速</span><span id="wind">--</span></div>
+    </div>
+  </section>
+
+  <div class="controls">
+    <button id="gpsBtn" class="primary wide">取得 GPS</button>
+    <button id="startBtn" class="primary" disabled>等待 GPS 穩定</button>
+    <button id="finishBtn" class="secondary" disabled>完成</button>
+    <button id="recenterBtn" class="ghost wide" disabled>重新置中</button>
+  </div>
+
+  <section id="resultCard" class="card" hidden>
+    <strong>測試完成</strong>
+    <div class="row"><span>距離</span><span id="resultDistance">--</span></div>
+    <div class="row"><span>時間</span><span id="resultTime">--</span></div>
+    <div class="row"><span>GPS 信心</span><span id="resultConfidence">--</span></div>
+    <div class="exports">
+      <button data-export="json">JSON</button>
+      <button data-export="gpx">GPX</button>
+      <button data-export="csv">CSV</button>
+    </div>
+    <p style="font-size:13px;color:var(--muted)">iPhone Safari 可用「分享」或下載檔案，再回傳給我比對。</p>
+    <textarea id="summary" readonly></textarea>
+  </section>
+
+  <footer>
+    測試時請走熟悉、安全的路線；移動中不要操作手機。Safari 網頁版無法等同原生 App 的鎖屏背景 GPS，本版用於驗證定位穩定、距離、跳點過濾與匯出。
+    地圖 © OpenStreetMap contributors。
+  </footer>
 </main>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-(()=>{const $=id=>document.getElementById(id),S={mode:'idle',watchId:null,points:[],totalM:0,elapsedMs:0,tickId:null,lastAccepted:null,currentPos:null,wakeLock:null},KEY='pegasus_ft002_checkpoint_v1';const map=L.map('map',{zoomControl:true}).setView([22.6273,120.3014],13);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);const route=L.polyline([],{color:'#24776b',weight:6,opacity:.95,lineCap:'round'}).addTo(map);let marker=null,accuracyCircle=null,hasCentered=false;function log(m){$('log').textContent=`[${new Date().toLocaleTimeString()}] ${m}\n`+$('log').textContent}function fmtTime(ms){const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=s%60;return[h,m,ss].map(v=>String(v).padStart(2,'0')).join(':')}function fmtPace(x){if(!isFinite(x)||x<=0)return'--:--';return`${String(Math.floor(x/60)).padStart(2,'0')}:${String(Math.round(x%60)).padStart(2,'0')}`}function hav(a,b){const R=6371000,r=x=>x*Math.PI/180,dLat=r(b.lat-a.lat),dLon=r(b.lon-a.lon),la1=r(a.lat),la2=r(b.lat),q=Math.sin(dLat/2)**2+Math.cos(la1)*Math.cos(la2)*Math.sin(dLon/2)**2;return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q))}function setGps(k,t,d){$('gpsDot').className='dot '+k;$('gpsTitle').textContent=t;$('gpsDetail').textContent=d}function update(){$('timer').textContent=fmtTime(S.elapsedMs);$('distance').textContent=(S.totalM/1000).toFixed(3);$('points').textContent=S.points.length;if(S.currentPos)$('accuracy').textContent=Math.round(S.currentPos.acc)+' m';$('pace').textContent=fmtPace(S.totalM>20?(S.elapsedMs/1000)/(S.totalM/1000):Infinity);$('startBtn').disabled=!S.currentPos||S.mode==='recording';$('pauseBtn').disabled=!(S.mode==='recording'||S.mode==='paused');$('pauseBtn').textContent=S.mode==='paused'?'繼續':'暫停';$('finishBtn').disabled=!(S.mode==='recording'||S.mode==='paused');$('exportBtn').disabled=S.points.length<2}function save(){localStorage.setItem(KEY,JSON.stringify({points:S.points,totalM:S.totalM,elapsedMs:S.elapsedMs,mode:S.mode==='recording'?'paused':S.mode}))}function refreshMap(){const latlngs=S.points.map(p=>[p.lat,p.lon]);route.setLatLngs(latlngs);if(S.currentPos){const ll=[S.currentPos.lat,S.currentPos.lon];if(!marker)marker=L.circleMarker(ll,{radius:8,color:'#fff',weight:4,fillColor:'#d88652',fillOpacity:1}).addTo(map);else marker.setLatLng(ll);if(!accuracyCircle)accuracyCircle=L.circle(ll,{radius:S.currentPos.acc,color:'#24776b',weight:1,fillOpacity:.08}).addTo(map);else{accuracyCircle.setLatLng(ll);accuracyCircle.setRadius(S.currentPos.acc)}if(!hasCentered){map.setView(ll,17);hasCentered=true}}if(latlngs.length>2&&S.mode==='finished')map.fitBounds(route.getBounds(),{padding:[24,24]})}function onPosition(p0){const c=p0.coords,p={lat:c.latitude,lon:c.longitude,acc:c.accuracy,alt:c.altitude,time:new Date(p0.timestamp).toISOString(),speed:c.speed};S.currentPos=p;setGps(c.accuracy<=20?'ready':c.accuracy<=50?'searching':'error',c.accuracy<=35?'GPS 已就緒':'GPS 精度偏低',`目前精度約 ${Math.round(c.accuracy)} 公尺`);if(S.mode==='recording'){let ok=c.accuracy<=50;if(ok&&S.lastAccepted){const d=hav(S.lastAccepted,p),dt=Math.max(.001,(new Date(p.time)-new Date(S.lastAccepted.time))/1000),sp=d/dt;if(d<2||sp>12)ok=false;if(ok)S.totalM+=d}if(ok){S.points.push(p);S.lastAccepted=p;save()}}refreshMap();update()}function onError(e){const m={1:'位置權限被拒絕',2:'目前無法取得位置',3:'定位逾時'}[e.code]||e.message;setGps('error','GPS 無法使用',m);log(m)}function locate(){if(!navigator.geolocation){setGps('error','不支援定位','此瀏覽器沒有 Geolocation API');return}setGps('searching','正在尋找 GPS','請移動到開闊處並稍候');if(S.watchId!==null)navigator.geolocation.clearWatch(S.watchId);S.watchId=navigator.geolocation.watchPosition(onPosition,onError,{enableHighAccuracy:true,maximumAge:0,timeout:15000});log('已啟動 GPS 定位。')}async function wake(){try{if('wakeLock'in navigator)S.wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}function start(){if(!S.currentPos)return;S.mode='recording';S.points=[];S.totalM=0;S.elapsedMs=0;S.lastAccepted=null;route.setLatLngs([]);clearInterval(S.tickId);S.tickId=setInterval(()=>{if(S.mode==='recording'){S.elapsedMs+=1000;save();update()}},1000);wake();log('活動記錄開始。');update()}function pause(){if(S.mode==='recording'){S.mode='paused';log('已暫停。')}else if(S.mode==='paused'){S.mode='recording';S.lastAccepted=null;log('已繼續。')}save();update()}function finish(){if(!confirm('確定完成本次測試嗎？'))return;S.mode='finished';clearInterval(S.tickId);save();refreshMap();update();log(`完成：${(S.totalM/1000).toFixed(3)} km，${fmtTime(S.elapsedMs)}。`)}function exportGpx(){const pts=S.points.map(p=>`<trkpt lat="${p.lat}" lon="${p.lon}">${p.alt!=null?`<ele>${p.alt}</ele>`:''}<time>${p.time}</time></trkpt>`).join(''),g=`<?xml version="1.0"?><gpx version="1.1" creator="Pegasus" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Pegasus FT-002</name><trkseg>${pts}</trkseg></trk></gpx>`,b=new Blob([g],{type:'application/gpx+xml'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='pegasus-ft002.gpx';a.click();log('已匯出 GPX。')}function reset(){if(!confirm('清除本機測試資料？'))return;localStorage.removeItem(KEY);S.points=[];S.totalM=0;S.elapsedMs=0;S.mode='idle';S.lastAccepted=null;clearInterval(S.tickId);route.setLatLngs([]);log('已清除測試資料。');update()}$('locateBtn').onclick=locate;$('startBtn').onclick=start;$('pauseBtn').onclick=pause;$('finishBtn').onclick=finish;$('exportBtn').onclick=exportGpx;$('centerBtn').onclick=()=>{if(S.currentPos)map.setView([S.currentPos.lat,S.currentPos.lon],17)};$('resetBtn').onclick=reset;window.addEventListener('online',()=>$('onlinePill').textContent='線上');window.addEventListener('offline',()=>$('onlinePill').textContent='離線');update()})();
+(() => {
+  const $ = id => document.getElementById(id);
+  const els = {
+    signal:$('signal'), signalText:$('signalText'), state:$('stateLabel'), time:$('time'),
+    distance:$('distance'), pace:$('pace'), confidence:$('confidence'), speed:$('speed'),
+    accuracy:$('accuracy'), fixAge:$('fixAge'), stable:$('stableFixes'), points:$('points'),
+    reject:$('rejectReason'), gps:$('gpsBtn'), start:$('startBtn'), finish:$('finishBtn'),
+    recenter:$('recenterBtn'), mapWarning:$('mapWarning'), result:$('resultCard'),
+    resultDistance:$('resultDistance'), resultTime:$('resultTime'), resultConfidence:$('resultConfidence'),
+    summary:$('summary'), temp:$('temp'), apparent:$('apparent'), humidity:$('humidity'), wind:$('wind')
+  };
+
+  const state = {
+    mode:'idle', watchId:null, fixes:[], track:[], rejected:0, rejectReason:null,
+    startAt:null, elapsedMs:0, pausedAt:null, timer:null, lastFix:null, distanceM:0,
+    events:[], weather:null, resumeAnchorPending:false
+  };
+
+  let map, route, marker;
+  try {
+    map = L.map('map', {zoomControl:true}).setView([22.6273,120.3014], 13);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom:19, attribution:'&copy; OpenStreetMap contributors'
+    }).on('tileerror', () => els.mapWarning.hidden = false).addTo(map);
+    route = L.polyline([], {color:'#4bb8b5', weight:6}).addTo(map);
+  } catch (e) {
+    els.mapWarning.hidden = false;
+  }
+
+  const haversine = (a,b) => {
+    const R=6371000, rad=x=>x*Math.PI/180;
+    const dLat=rad(b.lat-a.lat), dLon=rad(b.lon-a.lon);
+    const x=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
+    return 2*R*Math.asin(Math.sqrt(x));
+  };
+
+  const signalState = () => {
+    if (!state.fixes.length) return 'waiting';
+    const latest=state.fixes[state.fixes.length-1];
+    if (Date.now()-latest.ts>15000) return 'stale';
+    const stable=state.fixes.filter(f=>f.accuracy>0&&f.accuracy<=35).length;
+    if (latest.accuracy<=20&&stable>=3) return 'good';
+    if (latest.accuracy<=35&&stable>=2) return 'fair';
+    return 'poor';
+  };
+
+  const canStart = () => ['good','fair'].includes(signalState());
+  const labels={waiting:'等待 GPS',poor:'GPS 不穩定',fair:'GPS 可開始',good:'GPS 良好',stale:'GPS 訊號中斷'};
+  const rejectLabels={poor_accuracy:'精度不足',movement_too_small:'位移過小',impossible_speed:'速度不合理',implausible_jump:'位置跳點',non_positive_time:'時間異常'};
+
+  const confidence = () => {
+    if (state.track.length<2) return 0;
+    let score=100;
+    const total=state.track.length+state.rejected;
+    score-=(total?state.rejected/total:0)*45;
+    const accs=state.track.map(p=>p.accuracy).filter(Number.isFinite);
+    const avg=accs.length?accs.reduce((a,b)=>a+b,0)/accs.length:null;
+    if(avg==null)score-=25; else if(avg>35)score-=35; else if(avg>20)score-=18; else if(avg>12)score-=8;
+    let maxGap=0;
+    for(let i=1;i<state.track.length;i++)maxGap=Math.max(maxGap,(state.track[i].ts-state.track[i-1].ts)/1000);
+    if(maxGap>60)score-=30; else if(maxGap>30)score-=18; else if(maxGap>15)score-=8;
+    return Math.max(0,Math.min(100,Math.round(score)));
+  };
+
+  const evaluate=(distance,seconds,accuracy,prevAccuracy)=>{
+    if(seconds<=0)return [false,'non_positive_time'];
+    if(accuracy<=0||accuracy>50)return [false,'poor_accuracy'];
+    if(distance<1.2)return [false,'movement_too_small'];
+    const speed=distance/seconds;
+    if(speed>12)return [false,'impossible_speed'];
+    const max=Math.max(15,Math.min(120,seconds*12+(accuracy+prevAccuracy)/2));
+    if(distance>max)return [false,'implausible_jump'];
+    return [true,'accepted'];
+  };
+
+  const formatTime=ms=>{
+    const s=Math.floor(ms/1000), m=Math.floor(s/60);
+    return String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  };
+  const pace=()=>{
+    if(state.distanceM<20)return '--:--';
+    const s=Math.round((state.elapsedMs/1000)/(state.distanceM/1000));
+    return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  };
+
+  const currentElapsed=()=>{
+    if(!state.startAt)return state.elapsedMs;
+    if(state.mode==='running')return state.elapsedMs+(Date.now()-state.startAt);
+    return state.elapsedMs;
+  };
+
+  const render=()=>{
+    const sig=signalState();
+    els.signal.className='signal '+sig;
+    els.signalText.textContent=labels[sig];
+    els.time.textContent=formatTime(currentElapsed());
+    els.distance.textContent=(state.distanceM/1000).toFixed(2)+' km';
+    els.pace.textContent=pace();
+    els.confidence.textContent=confidence();
+    els.speed.textContent=state.lastFix?Math.max(0,state.lastFix.speed*3.6).toFixed(1):'--';
+    els.accuracy.textContent=state.lastFix?state.lastFix.accuracy.toFixed(0)+' m':'--';
+    els.fixAge.textContent=state.lastFix?Math.max(0,Math.floor((Date.now()-state.lastFix.ts)/1000))+' 秒':'--';
+    els.stable.textContent=state.fixes.filter(f=>f.accuracy>0&&f.accuracy<=35).length+' / '+state.fixes.length;
+    els.points.textContent=state.track.length+' / '+state.rejected;
+    els.reject.textContent=rejectLabels[state.rejectReason]||'無';
+    els.recenter.disabled=!state.lastFix;
+    els.finish.disabled=!['running','paused'].includes(state.mode);
+
+    if(state.mode==='running'){els.state.textContent='記錄中';els.start.textContent='暫停';els.start.disabled=false}
+    else if(state.mode==='paused'){els.state.textContent='已暫停';els.start.textContent='繼續';els.start.disabled=false}
+    else if(state.mode==='completed'){els.state.textContent='今天又前進了一點';els.start.textContent=canStart()?'再測一次':'等待 GPS 穩定';els.start.disabled=!canStart()}
+    else{els.state.textContent='準備出發';els.start.textContent=canStart()?'開始測試':'等待 GPS 穩定';els.start.disabled=!canStart()}
+  };
+
+  const addEvent=(type,detail)=>state.events.push({type,timestamp:new Date().toISOString(),detail:detail||null});
+
+  const fetchWeather=async(lat,lon)=>{
+    if(state.weather)return;
+    try{
+      const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m&timezone=auto`;
+      const r=await fetch(u); if(!r.ok)throw new Error('weather');
+      const j=await r.json(), c=j.current||{};
+      state.weather={capturedAt:new Date().toISOString(),temperatureC:c.temperature_2m,apparentTemperatureC:c.apparent_temperature,relativeHumidity:c.relative_humidity_2m,windSpeedKmh:c.wind_speed_10m};
+      els.temp.textContent=Number.isFinite(c.temperature_2m)?c.temperature_2m.toFixed(1)+'°C':'--';
+      els.apparent.textContent=Number.isFinite(c.apparent_temperature)?c.apparent_temperature.toFixed(1)+'°C':'--';
+      els.humidity.textContent=Number.isFinite(c.relative_humidity_2m)?c.relative_humidity_2m.toFixed(0)+'%':'--';
+      els.wind.textContent=Number.isFinite(c.wind_speed_10m)?c.wind_speed_10m.toFixed(1)+' km/h':'--';
+    }catch(e){addEvent('weather_failed',String(e))}
+  };
+
+  const onPosition=pos=>{
+    const c=pos.coords, p={lat:c.latitude,lon:c.longitude,accuracy:c.accuracy,altitude:c.altitude,speed:Number.isFinite(c.speed)?c.speed:0,heading:c.heading,ts:pos.timestamp};
+    state.lastFix=p; state.fixes.push({accuracy:p.accuracy,ts:p.ts}); if(state.fixes.length>5)state.fixes.shift();
+    fetchWeather(p.lat,p.lon);
+    if(map){map.setView([p.lat,p.lon],17);if(!marker)marker=L.circleMarker([p.lat,p.lon],{radius:8,color:'#fff',weight:4,fillColor:'#f56743',fillOpacity:1}).addTo(map);else marker.setLatLng([p.lat,p.lon])}
+
+    if(state.mode==='running'){
+      if(!state.track.length || state.resumeAnchorPending){
+        if(p.accuracy<=35){
+          state.track.push(p);
+          state.resumeAnchorPending=false;
+          state.rejectReason=null;
+          addEvent('track_anchor_added');
+          if(route)route.addLatLng([p.lat,p.lon]);
+        }else{
+          state.rejected++;
+          state.rejectReason='poor_accuracy';
+        }
+      }else{
+        const prev=state.track[state.track.length-1], d=haversine(prev,p), sec=(p.ts-prev.ts)/1000;
+        const [ok,reason]=evaluate(d,sec,p.accuracy,prev.accuracy);
+        if(ok){state.distanceM+=d;state.track.push(p);state.rejectReason=null;if(route)route.addLatLng([p.lat,p.lon])}
+        else{state.rejected++;state.rejectReason=reason}
+      }
+      saveCheckpoint();
+    }
+    render();
+  };
+
+  const onError=err=>{
+    addEvent('gps_error',err.message);
+    els.signalText.textContent='GPS 錯誤：'+err.message;
+    els.signal.className='signal poor';
+  };
+
+  const requestGps=()=>{
+    if(!navigator.geolocation){alert('此瀏覽器不支援 GPS');return}
+    state.fixes=[];state.lastFix=null;els.gps.disabled=true;els.gps.textContent='正在定位…';
+    state.watchId=navigator.geolocation.watchPosition(onPosition,onError,{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+    els.gps.textContent='GPS 已啟動';addEvent('gps_watch_started');render();
+  };
+
+  const startPause=()=>{
+    if(state.mode==='running'){
+      state.elapsedMs=currentElapsed();state.startAt=null;state.mode='paused';addEvent('activity_paused');saveCheckpoint();render();return;
+    }
+    if(state.mode==='paused'){
+      state.startAt=Date.now();state.mode='running';state.resumeAnchorPending=true;
+      addEvent('activity_resumed');render();return;
+    }
+    if(!canStart())return;
+    state.track=[];state.rejected=0;state.rejectReason=null;state.distanceM=0;
+    state.elapsedMs=0;state.startAt=Date.now();state.mode='running';
+    state.events=[];state.weather=null;state.resumeAnchorPending=true;
+    if(route)route.setLatLngs([]);addEvent('activity_started');els.result.hidden=true;render();
+  };
+
+  const finish=()=>{
+    if(!['running','paused'].includes(state.mode))return;
+    if(!confirm(`完成這次測試？\n距離 ${(state.distanceM/1000).toFixed(2)} km\n時間 ${formatTime(currentElapsed())}`))return;
+    state.elapsedMs=currentElapsed();state.startAt=null;state.mode='completed';
+    addEvent('activity_finished');clearCheckpoint();
+    if(state.watchId!==null){
+      navigator.geolocation.clearWatch(state.watchId);
+      state.watchId=null;
+      els.gps.disabled=false;
+      els.gps.textContent='重新取得 GPS';
+    }
+    const payload=buildPayload();
+    els.resultDistance.textContent=(state.distanceM/1000).toFixed(2)+' km';
+    els.resultTime.textContent=formatTime(state.elapsedMs);
+    els.resultConfidence.textContent=confidence()+' / 100';
+    els.summary.value=JSON.stringify(payload,null,2);els.result.hidden=false;render();els.result.scrollIntoView({behavior:'smooth'});
+  };
+
+  const buildPayload=()=>({
+    schemaVersion:'pegasus.gps.fieldtest.v4',
+    device:navigator.userAgent,
+    completedAt:new Date().toISOString(),
+    elapsedMs:state.elapsedMs,
+    distanceMeters:state.distanceM,
+    paceSecondsPerKm:state.distanceM<20?null:(state.elapsedMs/1000)/(state.distanceM/1000),
+    gpsConfidenceScore:confidence(),
+    acceptedPointCount:state.track.length,
+    rejectedPointCount:state.rejected,
+    weather:state.weather,
+    events:state.events,
+    track:state.track.map(p=>({latitude:p.lat,longitude:p.lon,timestamp:new Date(p.ts).toISOString(),accuracy:p.accuracy,altitude:p.altitude,speed:p.speed,heading:p.heading}))
+  });
+
+  const exportData=type=>{
+    const p=buildPayload();let content,mime,name;
+    if(type==='json'){content=JSON.stringify(p,null,2);mime='application/json';name='pegasus-gps-v4.json'}
+    else if(type==='csv'){content='timestamp,latitude,longitude,accuracy_m,altitude_m,speed_mps,heading_deg\n'+p.track.map(x=>[x.timestamp,x.latitude,x.longitude,x.accuracy,x.altitude??'',x.speed??'',x.heading??''].join(',')).join('\n');mime='text/csv';name='pegasus-gps-v4.csv'}
+    else{content='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Pegasus GPS Field Test" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Pegasus GPS Test</name><trkseg>'+p.track.map(x=>`<trkpt lat="${x.latitude}" lon="${x.longitude}">${x.altitude==null?'':`<ele>${x.altitude}</ele>`}<time>${x.timestamp}</time></trkpt>`).join('')+'</trkseg></trk></gpx>';mime='application/gpx+xml';name='pegasus-gps-v4.gpx'}
+    const blob=new Blob([content],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+
+  const saveCheckpoint=()=>{try{localStorage.setItem('pegasus-gps-v4-checkpoint',JSON.stringify(buildPayload()))}catch(e){}};
+  const clearCheckpoint=()=>{try{localStorage.removeItem('pegasus-gps-v4-checkpoint')}catch(e){}};
+
+  const offerCheckpoint=()=>{
+    try{
+      const raw=localStorage.getItem('pegasus-gps-v4-checkpoint');
+      if(!raw)return;
+      const saved=JSON.parse(raw);
+      if(!saved || !saved.track || !saved.track.length)return;
+      const accepted=confirm(
+        `找到未完成的 GPS 測試：\n${(saved.distanceMeters/1000).toFixed(2)} km\n`+
+        `要將資料載入結果區供匯出嗎？`
+      );
+      if(accepted){
+        els.result.hidden=false;
+        els.resultDistance.textContent=(saved.distanceMeters/1000).toFixed(2)+' km';
+        els.resultTime.textContent=formatTime(saved.elapsedMs||0);
+        els.resultConfidence.textContent=(saved.gpsConfidenceScore||0)+' / 100';
+        els.summary.value=JSON.stringify(saved,null,2);
+      }else{
+        clearCheckpoint();
+      }
+    }catch(e){}
+  };
+
+  els.gps.addEventListener('click',requestGps);
+  els.start.addEventListener('click',startPause);
+  els.finish.addEventListener('click',finish);
+  els.recenter.addEventListener('click',()=>{if(map&&state.lastFix)map.setView([state.lastFix.lat,state.lastFix.lon],17)});
+  document.querySelectorAll('[data-export]').forEach(b=>b.addEventListener('click',()=>exportData(b.dataset.export)));
+  document.addEventListener('visibilitychange',()=>{addEvent(document.hidden?'page_hidden':'page_visible');if(document.hidden)saveCheckpoint()});
+  setInterval(render,1000);render();offerCheckpoint();
+})();
 </script>
 </body>
 </html>
